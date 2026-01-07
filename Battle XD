@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Battle XD - Premium Esports</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Firebase SDKs (Modular) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, GoogleAuthProvider, signInWithPopup, updateProfile } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, addDoc, updateDoc, query, where, orderBy, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // --- FIREBASE CONFIGURATION (PROVIDED BY YOU) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyA7vT9hjEj5Vlxv1VhP5XEA8YNQdddpj10",
+            authDomain: "battle-xd-83c41.firebaseapp.com",
+            projectId: "battle-xd-83c41",
+            storageBucket: "battle-xd-83c41.firebasestorage.app",
+            messagingSenderId: "744557581526",
+            appId: "1:744557581526:web:19d21422f184e0ce922577"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        // Export to window for global access (simplifies strict HTML structure)
+        window.db = db;
+        window.auth = auth;
+        window.firebaseExports = {
+            createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, 
+            GoogleAuthProvider, signInWithPopup, updateProfile,
+            collection, doc, setDoc, getDoc, onSnapshot, addDoc, updateDoc, query, where, orderBy, serverTimestamp, increment
+        };
+    </script>
+
+    <style>
+        /* --- CUSTOM THEME STYLES --- */
+        :root {
+            --primary: #8b5cf6; /* Violet */
+            --secondary: #0ea5e9; /* Sky Blue */
+            --dark: #0f172a; /* Slate 900 */
+            --darker: #020617; /* Slate 950 */
+            --glass: rgba(30, 41, 59, 0.7);
+        }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: var(--darker);
+            color: white;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .font-brand { font-family: 'Orbitron', sans-serif; }
+
+        /* Animations */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px rgba(139, 92, 246, 0.2); }
+            50% { box-shadow: 0 0 20px rgba(139, 92, 246, 0.6); }
+        }
+
+        .animate-fade-up { animation: fadeUp 0.5s ease-out forwards; }
+        .glow-effect { animation: pulse-glow 2s infinite; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: var(--darker); }
+        ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Utility */
+        .page-section { display: none; padding-bottom: 80px; } /* Space for bottom nav */
+        .page-section.active { display: block; animation: fadeUp 0.4s ease-out; }
+        
+        .loader {
+            border: 3px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top: 3px solid var(--primary);
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Banner */
+        .banner-slide {
+            display: none;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 12px;
+        }
+        .banner-slide.active { display: block; animation: fadeUp 0.5s; }
+    </style>
+</head>
+<body class="bg-slate-950 min-h-screen text-gray-100">
+
+    <!-- === LOADING SCREEN === -->
+    <div id="loadingScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950 flex-col">
+        <h1 class="text-4xl font-brand text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-cyan-400 mb-4">BATTLE XD</h1>
+        <div class="loader w-10 h-10 border-t-cyan-400"></div>
+    </div>
+
+    <!-- === AUTHENTICATION SCREENS === -->
+    <div id="authContainer" class="hidden fixed inset-0 z-40 bg-[url('https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80')] bg-cover bg-center">
+        <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm"></div>
+        
+        <div class="relative z-10 flex flex-col justify-center items-center h-full p-6 max-w-md mx-auto w-full">
+            <!-- Login Form -->
+            <div id="loginForm" class="w-full glass-panel p-8 rounded-2xl animate-fade-up border-t border-violet-500/20 shadow-2xl shadow-violet-900/20">
+                <div class="text-center mb-8">
+                    <i class="fas fa-gamepad text-5xl text-violet-500 mb-4 glow-effect rounded-full p-2"></i>
+                    <h2 class="text-3xl font-brand font-bold text-white">WELCOME BACK</h2>
+                    <p class="text-gray-400 text-sm mt-1">Login to Battle XD</p>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="relative group">
+                        <i class="fas fa-envelope absolute left-4 top-3.5 text-gray-400 group-focus-within:text-violet-400 transition-colors"></i>
+                        <input type="email" id="loginEmail" placeholder="Email Address" class="w-full bg-slate-900/50 border border-slate-700 rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all text-white placeholder-gray-500">
+                    </div>
+                    <div class="relative group">
+                        <i class="fas fa-lock absolute left-4 top-3.5 text-gray-400 group-focus-within:text-violet-400 transition-colors"></i>
+                        <input type="password" id="loginPass" placeholder="Password" class="w-full bg-slate-900/50 border border-slate-700 rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition-all text-white placeholder-gray-500">
+                    </div>
+                </div>
+
+                <button onclick="handleLogin()" class="w-full mt-6 bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-violet-900/30 transition-all active:scale-95 flex justify-center items-center gap-2">
+                    <span>LOGIN NOW</span> <i class="fas fa-arrow-right"></i>
+                </button>
+
+                <div class="mt-4 flex items-center justify-between">
+                    <hr class="w-full border-gray-700">
+                    <span class="px-2 text-gray-500 text-xs">OR</span>
+                    <hr class="w-full border-gray-700">
+                </div>
+
+                <button onclick="handleGoogleLogin()" class="w-full mt-4 bg-white text-gray-900 font-bold py-3 rounded-xl hover:bg-gray-100 transition-all active:scale-95 flex justify-center items-center gap-2">
+                    <i class="fab fa-google text-red-500"></i> Continue with Google
+                </button>
+
+                <p class="text-center mt-6 text-gray-400 text-sm">
+                    Don't have an account? <a href="#" onclick="toggleAuth('register')" class="text-cyan-400 font-bold hover:underline">Register</a>
+                </p>
+            </div>
+
+            <!-- Register Form -->
+            <div id="registerForm" class="hidden w-full glass-panel p-8 rounded-2xl animate-fade-up border-t border-cyan-500/20">
+                <div class="text-center mb-6">
+                    <h2 class="text-2xl font-brand font-bold text-white">CREATE ACCOUNT</h2>
+                    <p class="text-gray-400 text-xs">Join the Ultimate Esports Platform</p>
+                </div>
+
+                <div class="space-y-3">
+                    <input type="text" id="regName" placeholder="Full Name" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg py-3 px-4 focus:border-cyan-500 text-white text-sm">
+                    <input type="email" id="regEmail" placeholder="Email Address" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg py-3 px-4 focus:border-cyan-500 text-white text-sm">
+                    <input type="number" id="regPhone" placeholder="Mobile Number" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg py-3 px-4 focus:border-cyan-500 text-white text-sm">
+                    <input type="password" id="regPass" placeholder="Create Password" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg py-3 px-4 focus:border-cyan-500 text-white text-sm">
+                    <input type="text" id="regReferral" placeholder="Referral Code (Optional)" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg py-3 px-4 focus:border-cyan-500 text-white text-sm border-dashed">
+                </div>
+
+                <button onclick="handleRegister()" class="w-full mt-6 bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-bold py-3 rounded-xl shadow-lg transition-all active:scale-95">
+                    REGISTER
+                </button>
+
+                <p class="text-center mt-6 text-gray-400 text-sm">
+                    Already have an account? <a href="#" onclick="toggleAuth('login')" class="text-violet-400 font-bold hover:underline">Login</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- === MAIN APP CONTAINER === -->
+    <div id="appContainer" class="hidden max-w-md mx-auto min-h-screen relative bg-slate-950 shadow-2xl shadow-black">
+        
+        <!-- Header -->
+        <header class="fixed top-0 max-w-md w-full z-30 bg-slate-950/80 backdrop-blur-md border-b border-gray-800 p-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div onclick="openProfileModal()" class="w-10 h-10 rounded-full bg-gradient-to-tr from-violet-500 to-cyan-500 p-[2px] cursor-pointer">
+                    <img id="headerAvatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" class="w-full h-full rounded-full bg-slate-900">
+                </div>
+                <div>
+                    <h3 id="headerGreeting" class="text-sm text-gray-400">Welcome,</h3>
+                    <h2 class="font-brand text-lg leading-none text-white tracking-wide">PLAYER</h2>
+                </div>
+            </div>
+            <div class="flex gap-4 items-center">
+                <div class="bg-slate-800 rounded-full px-3 py-1 flex items-center gap-2 border border-slate-700">
+                    <i class="fas fa-wallet text-cyan-400 text-xs"></i>
+                    <span id="headerBalance" class="text-sm font-bold">₹0</span>
+                </div>
+                <button class="relative" onclick="alert('No new notifications')">
+                    <i class="fas fa-bell text-gray-300"></i>
+                    <span class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="pt-20 px-4 pb-24">
+            
+            <!-- GAMES TAB -->
+            <section id="tab-games" class="page-section active">
+                <!-- WhatsApp Community Button -->
+                <a href="#" class="block w-full bg-gradient-to-r from-green-600 to-emerald-600 p-3 rounded-xl text-center font-bold shadow-lg mb-6 flex items-center justify-center gap-2 active:scale-95 transition-transform">
+                    <i class="fab fa-whatsapp text-xl"></i> Join eSports Community
+                </a>
+
+                <!-- Carousel -->
+                <div class="relative w-full h-48 rounded-2xl overflow-hidden mb-8 border border-gray-800 shadow-xl">
+                    <img src="https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80" class="banner-slide active" alt="Support">
+                    <img src="https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&q=80" class="banner-slide" alt="Play">
+                    
+                    <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-4">
+                        <h3 id="bannerText" class="font-brand text-xl font-bold">Play & Win Big!</h3>
+                        <p class="text-xs text-gray-300">Daily tournaments with instant withdrawals.</p>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="flex gap-3 overflow-x-auto pb-4 no-scrollbar mb-2">
+                    <button class="px-4 py-1.5 rounded-full bg-violet-600 text-white text-sm font-bold whitespace-nowrap">All Games</button>
+                    <button class="px-4 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-gray-400 text-sm whitespace-nowrap">BGMI</button>
+                    <button class="px-4 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-gray-400 text-sm whitespace-nowrap">FreeFire</button>
+                    <button class="px-4 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-gray-400 text-sm whitespace-nowrap">Ludo</button>
+                </div>
+
+                <!-- Tournament List -->
+                <div id="tournamentList" class="space-y-4">
+                    <!-- Cards will be injected here via JS -->
+                    <div class="text-center py-10 text-gray-500">Loading Tournaments...</div>
+                </div>
+            </section>
+
+            <!-- LIVE TAB -->
+            <section id="tab-live" class="page-section">
+                <div class="flex flex-col items-center justify-center h-[60vh] text-center">
+                    <div class="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mb-4 animate-pulse">
+                        <i class="fas fa-video text-3xl text-red-500"></i>
+                    </div>
+                    <h2 class="text-2xl font-brand font-bold">LIVE MATCHES</h2>
+                    <p class="text-gray-500 mt-2">Streaming & Live events coming soon.</p>
+                </div>
+            </section>
+
+            <!-- SUPPORT TAB -->
+            <section id="tab-support" class="page-section">
+                <h2 class="text-2xl font-brand font-bold mb-6">Support Center</h2>
+                
+                <div class="grid grid-cols-1 gap-4">
+                    <a href="https://t.me/Madsupport0" target="_blank" class="glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-slate-800 transition-colors">
+                        <div class="w-12 h-12 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 text-xl"><i class="fab fa-telegram-plane"></i></div>
+                        <div>
+                            <h3 class="font-bold">Telegram Support</h3>
+                            <p class="text-xs text-gray-400">9AM - 9PM Instant Reply</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-gray-500"></i>
+                    </a>
+
+                    <a href="mailto:freefirekingdom123@gmail.com" class="glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-slate-800 transition-colors">
+                        <div class="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 text-xl"><i class="fas fa-envelope"></i></div>
+                        <div>
+                            <h3 class="font-bold">Email Us</h3>
+                            <p class="text-xs text-gray-400">For business & queries</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-gray-500"></i>
+                    </a>
+
+                    <a href="#" class="glass-panel p-4 rounded-xl flex items-center gap-4 hover:bg-slate-800 transition-colors">
+                        <div class="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 text-xl"><i class="fab fa-whatsapp"></i></div>
+                        <div>
+                            <h3 class="font-bold">WhatsApp Community</h3>
+                            <p class="text-xs text-gray-400">Join for daily updates</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-gray-500"></i>
+                    </a>
+                </div>
+
+                <!-- FAQ -->
+                <div class="mt-8">
+                    <h3 class="text-lg font-bold mb-4 text-gray-400">Frequently Asked Questions</h3>
+                    <div class="space-y-3">
+                        <details class="bg-slate-900 rounded-lg p-3 open:bg-slate-800 transition-all">
+                            <summary class="font-semibold cursor-pointer text-sm">How to withdraw money?</summary>
+                            <p class="text-xs text-gray-400 mt-2 pl-4">Go to Profile > Withdraw. Enter amount (Min ₹100) and your UPI ID. Approvals take 10-60 mins.</p>
+                        </details>
+                        <details class="bg-slate-900 rounded-lg p-3 open:bg-slate-800 transition-all">
+                            <summary class="font-semibold cursor-pointer text-sm">Room ID & Password?</summary>
+                            <p class="text-xs text-gray-400 mt-2 pl-4">Room details are shared 10 minutes before the match start time in the match details page.</p>
+                        </details>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PROFILE TAB -->
+            <section id="tab-profile" class="page-section">
+                <!-- Profile Header -->
+                <div class="glass-panel p-6 rounded-2xl text-center relative overflow-hidden mb-6">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-violet-500 to-cyan-500"></div>
+                    <img id="profileAvatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" class="w-20 h-20 rounded-full mx-auto border-4 border-slate-800 shadow-lg mb-3 bg-slate-700">
+                    <h2 id="profileName" class="text-xl font-brand font-bold">Loading...</h2>
+                    <p id="profilePhone" class="text-sm text-gray-400 mb-4">+91 XXXXX XXXXX</p>
+                    
+                    <div class="flex justify-center gap-2 mb-2">
+                        <span class="px-3 py-1 bg-slate-800 rounded text-xs text-gray-400">ID: <span id="profileUid" class="text-white select-all">...</span></span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mt-6">
+                        <div class="bg-slate-900/50 p-3 rounded-xl border border-slate-700">
+                            <p class="text-xs text-gray-400">Wallet Balance</p>
+                            <h3 id="profileBalance" class="text-xl font-bold text-cyan-400">₹0</h3>
+                        </div>
+                 
